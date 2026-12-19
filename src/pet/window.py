@@ -1,4 +1,5 @@
 import random
+import time
 
 from PyQt5.QtCore import Qt, QTimer, QPoint
 
@@ -8,8 +9,34 @@ from PyQt5.QtWidgets import QApplication, QWidget, QVBoxLayout, QMenu
 
 from .character import Character
 
+MOODS = {
+    "Happy" : {
+        "speed": 2, 
+        "pause": (10, 60),
+        "svg": "idle.svg",
+        "msg": None,
+        "after": 0
+    },
+    "Bored" : {
+        "speed": 1, 
+        "pause": (50, 120),
+        "svg": "idle.svg",
+        "msg": "Frutiger is Bored",
+        "after": 10
+    },
+    "Sad" : {
+        "speed": 1, 
+        "pause": (100, 200),
+        "svg": "idle.svg",
+        "msg": "Frutiger is sad",
+        "after": 120
+    }
+            
+}
+        
 
 class PetWindow(QWidget):
+    #setting pet inicialization
     def __init__(self):
         super().__init__()
         self.setWindowTitle("Desktop Pet")
@@ -22,54 +49,72 @@ class PetWindow(QWidget):
         )
         self.dragging = False
         self.resting = False
-        self.sad = False
-        
-        #criando o layout
+
+        #creating layout
         layout = QVBoxLayout()
-        #retirando as margens internas do layout
+        #setting margins to 0
         layout.setContentsMargins(0, 0, 0, 0)
 
-        #adicionando o personagem importado de character.py e alinhando ao centro
+        #importing character.py and alignt it to the center
         layout.addWidget(Character(), alignment=Qt.AlignCenter)
 
         self.setLayout(layout)
 
-        self.speed = 1
+        #seeting random point in the screen, the companion must walk to the point
         self.target = self.pos()
-        self.escolhe_alvo()
+        self.choose_target()
 
-        self.frustrating_tick = 200
+        #setting the last interaction with frutiger
+        self.last_affection = time.monotonic()
+        
         self.pause_ticks = 0
 
+        #inicializing mood, starts "Happy"
+        self.mood = None
+        self.set_mood("Happy")
+
+        #walking timer
         self.timer = QTimer(self)
         
         self.timer.timeout.connect(self.walk)
-        self.timer.timeout.connect(self.frustration)
         self.timer.start(30)
-     
 
+        #mood timer
+        self.mood_timer = QTimer(self)
+        self.mood_timer.timeout.connect(self.update_mood)
+        self.mood_timer.start(1000)
+     
+# < --- drag system --- >
 
     def mousePressEvent(self, event):
         if event.button() == Qt.LeftButton:
+            #where in the window you clicked
             self.drag_offset = event.globalPos() - self.frameGeometry().topLeft()
             self.dragging = True
             pass
     def mouseMoveEvent(self, event):
         if event.buttons() & Qt.LeftButton:
+            #moving based on where did you click
             self.move(event.globalPos() - self.drag_offset)
             pass
     def mouseReleaseEvent(self, event):
-        if Qt.LeftButton:
+        if  event.button() == Qt.LeftButton:
             self.dragging = False;
-            self.escolhe_alvo()
+            self.choose_target()
             pass
     
+
+# < --- menu --- >
+
     def contextMenuEvent(self, event):
+        #interaction menu and close window
         self.dragging = True
         menu = QMenu(self)
+
+        #resting will only be able if it not resting yet
         if(self.resting == False):      
-            descansar = menu.addAction("Rest")
-            descansar.triggered.connect(self.descanso)
+            rest = menu.addAction("Rest")
+            rest.triggered.connect(self.rest)
         else: 
             wake = menu.addAction("Wake me")
             wake.triggered.connect(self.waking)
@@ -83,31 +128,46 @@ class PetWindow(QWidget):
 
        
         menu.exec_(event.globalPos())
+
+        #walking again
         self.dragging = False
         
-    def descanso(self):
+# < --- menu actions --- >
+
+    def rest(self):
         print("Descansando")
+
+        #start a timer that count the time resting
+        self.rest_started = time.monotonic()
         self.resting = True
 
     def waking(self):
         print("Acordando")
+
+        #how much time it rest
+        self.resting_duration = time.monotonic() - self.rest_started
+        print(f"Descansei por {round(self.resting_duration)} segundos")
+
+        #make sure that the resting dont affect the last interaction
+        self.last_affection += self.resting_duration
         self.resting = False
 
     def actionPet(self):
-        print("Frutiger gostou do carinho e está feliz");
+        print("Frutiger gostou do carinho e está feliz")
+
+        #restart the mood to happy and the mood timer 
+        self.last_affection = time.monotonic()
+        self.set_mood("Happy")
         self.pause_ticks = 120
-        self.frustration = 200
-        self.sad = False
-        self.frustration
+        
+# < --- walking setting --- >
 
+    def choose_target(self):
 
-    def escolhe_alvo(self):
         area = QApplication.primaryScreen().availableGeometry()
         x = random.randint(area.left(), area.right() - self.width())
         y = random.randint(area.top(), area.bottom() - self.height())
         self.target = QPoint(x,y)
-
-    #def stop(self):
         
     def walk(self):
         if(self.pause_ticks > 0):
@@ -123,20 +183,44 @@ class PetWindow(QWidget):
 
         if abs(dx) <= self.speed and abs(dy) <= self.speed:
 
-            self.pause_ticks = random.randint(10, 60)
-            self.escolhe_alvo()
+            self.pause_ticks = random.randint(*self.pause_range)
+            self.choose_target()
             return
 
         step_x = max(-self.speed, min(self.speed, dx))
         step_y = max(-self.speed, min(self.speed, dy))
         self.move(self.x() + step_x, self.y() + step_y)
-    
-    def frustration(self):
-        if(self.sad == True):
+
+# < --- mood setting --- >
+            
+    def update_mood(self):
+        # if companion is on stage resting, than the mood dont change
+        if(self.resting == True):return
+
+        elapsed = time.monotonic() - self.last_affection
+        self.set_mood(self.mood_for(elapsed))
+
+    def set_mood(self, new):
+        if new == self.mood:
             return
-        if(self.frustrating_tick <= 0): 
-            self.sad = True
-            print("Frutiger está triste")
-            return
-        else: self.frustrating_tick -= 1
-        
+
+        self.mood = new
+        card = MOODS[new]
+        self.speed = card["speed"]
+        self.pause_range = card["pause"]
+        print("Mood: ", new)
+        if(card["msg"]):
+            print(card["msg"])
+
+    def mood_for(self, elapsed):
+        #function got how many seconds without petting
+
+        choosen = "Happy"
+        biggest_time = -1
+        for name, card in MOODS.items():
+            #if the mood started and the current after is bigger than the biggest time
+            if card["after"] <= elapsed and card["after"] > biggest_time:
+                choosen = name
+                biggest_time = card["after"]
+        #return current mood
+        return choosen

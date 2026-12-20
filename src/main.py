@@ -6,6 +6,7 @@ from PyQt5.QtWidgets import QApplication, QWidget, QVBoxLayout
 from pet.window import PetWindow
 from pet.character import Character
 
+
 app = QApplication(sys.argv)
 
 pet = PetWindow()

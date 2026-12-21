@@ -18,7 +18,7 @@ class WindowPrint(QWidget):
             | Qt.WindowTransparentForInput
         )
         self.setAttribute(Qt.WA_TranslucentBackground)
-        self.setAttribute(Qt.WA_ShowWithoutActivating)  # não rouba o foco ao aparecer
+        self.setAttribute(Qt.WA_ShowWithoutActivating)  
 
         self.label = QLabel() #show text
         self.label.setWordWrap(True) #the text wrap at certain point
@@ -70,6 +70,7 @@ class WindowPrint(QWidget):
         #draw the window
         painter.setPen(QPen(QColor("#003750"), 3))
         painter.setBrush(QColor("#D4E9F3"))
+        #painter.opacity()
         painter.drawPath(shape)
 
     def reposition(self):

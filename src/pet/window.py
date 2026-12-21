@@ -8,6 +8,7 @@ from PyQt5.QtWidgets import QWidget
 from PyQt5.QtWidgets import QApplication, QWidget, QVBoxLayout, QMenu
 
 from .window_print import WindowPrint
+from .actions_window import ActionWindow
 from .character import Character
 
 MOODS = {
@@ -56,17 +57,13 @@ class PetWindow(QWidget):
         self.dragging = False
         self.resting = False
 
-        #creating layout
-        layout = QVBoxLayout()
-        #setting margins to 0
-        layout.setContentsMargins(0, 0, 0, 0)
-
-        #importing character.py and alignt it to the center
-        layout.addWidget(Character(WINDOW_W - 50, WINDOW_W - 50), alignment=Qt.AlignCenter)
-
-        self.setLayout(layout)
+        self.character = Character(self, WINDOW_W - 50, WINDOW_W - 50)
+        x = (self.width() - self.character.width()) // 2
+        y = (self.height() - self.character.height()) // 2
+        self.character.move(x, y)
 
         self.bubble = WindowPrint(self)
+        self.action_window = ActionWindow(self)
         #seeting random point in the screen, the companion must walk to the point
         self.target = self.pos()
         self.choose_target()
@@ -134,7 +131,9 @@ class PetWindow(QWidget):
         else:
             action = menu.addAction("Overlap")
         action.triggered.connect(self.toggle_overlap)
-        
+
+        new_menu = menu.addAction("Actions")
+        new_menu.triggered.connect(self.open_action_window)
 
         fechar = menu.addAction("Close")
         fechar.triggered.connect(self.close)
@@ -145,6 +144,9 @@ class PetWindow(QWidget):
 
         #walking again
         self.dragging = False
+
+    def open_action_window(self):
+        self.action_window.load("Oppened")
 
     def toggle_overlap(self):
         if(self.overlapping == True):
@@ -160,7 +162,7 @@ class PetWindow(QWidget):
 # < --- menu actions --- >
 
     def rest(self):
-        self.bubble.say("zzz", 1000)
+        self.talk("ZZZ")
 
         #start a timer that count the time resting
         self.rest_started = time.monotonic()
@@ -177,7 +179,7 @@ class PetWindow(QWidget):
         self.resting = False
 
     def actionPet(self):
-        self.bubble.say("Frutiger liked it and are now happy", 3000)
+        self.talk("Frutiger liked it and are now happy")
 
         #restart the mood to happy and the mood timer 
         self.last_affection = time.monotonic()
@@ -210,7 +212,6 @@ class PetWindow(QWidget):
 
         #random pauses while walking, the pauses increases with the mood
         if(random_pause <= self.pause_chance):
-            print("stoped")
             self.pause_ticks = random.randint(*self.pause_range)
 
         if abs(dx) <= self.speed and abs(dy) <= self.speed:
@@ -243,7 +244,7 @@ class PetWindow(QWidget):
         self.pause_chance = card["pause_prob"]
         print("Mood: ", new)
         if(card["msg"]):
-            self.bubble.say(card["msg"], 3000)
+            self.talk(card["msg"])
 
     def mood_for(self, elapsed):
         #function got how many seconds without petting
@@ -265,3 +266,8 @@ class PetWindow(QWidget):
     def closeEvent(self, event):
         self.bubble.close()
         super().closeEvent(event)
+
+# < --- Talk function --- >
+
+    def talk(self, text):
+        self.bubble.say(text)

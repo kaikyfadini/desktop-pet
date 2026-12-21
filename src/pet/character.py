@@ -3,8 +3,8 @@ from PyQt5.QtSvg import QSvgWidget
 
 class Character(QSvgWidget):
 
-    def __init__(self, ww, wh):
-        super().__init__()
+    def __init__(self, parent, ww, wh):
+        super().__init__(parent)
         self.load("assets/character/idle.svg")
 
-        self.setFixedSize(ww, wh)
+        self.resize(ww, wh)

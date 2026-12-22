@@ -3,7 +3,7 @@ import subprocess, sys
 from PyQt5.QtCore import Qt, QTimer, QRectF
 from PyQt5.QtGui import QPainter, QColor, QPainterPath, QPen
 from PyQt5.QtWidgets import QApplication, QWidget, QLabel, QVBoxLayout, QPushButton, QInputDialog, QFileDialog
-import subprocess, sys
+
 
 from .notes import Notes
 
@@ -38,14 +38,25 @@ class ActionWindow(QWidget):
 
         self.setStyleSheet("""
             QPushButton {
-                background-color: blue;
-                border: 1px solid #444;
+                 background: qlineargradient(
+                    x1: 0, y1: 0,
+                    x2: 1, y2: 0,
+                    stop: 0 #A0F2EB,
+                    stop: 1 #10B4A6
+                );  
+                opacity: 0.7;
+                border: 3px solid #00666D;
                 border-radius: 8px;
                 padding: 8px;
                 min-height: 24px;
             }
             QPushButton:hover {
-                background-color: #e0e0e0;
+                background: qlineargradient(
+                        x1: 0, y1: 0,
+                        x2: 1, y2: 0,
+                        stop: 1 #A0F2EB,
+                        stop: 0 #10B4A6
+                    );  
             }
         """)
     def load(self, text):
@@ -66,7 +77,7 @@ class ActionWindow(QWidget):
         if ok and text.strip():
             self.note.save_note(text.strip())
             self.pet.talk("Note registered")
-            self.close
+            self.close()
 
 
 

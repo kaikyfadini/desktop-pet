@@ -26,7 +26,8 @@ MOODS = {
         "svg": "idle.svg",
         "msg": "Frutiger is Bored",
         "after": 120,
-        "pause_prob": 5
+        "pause_prob": 5,
+        "reminder": 120
     },
     "Sad" : {
         "speed": 1, 
@@ -34,33 +35,38 @@ MOODS = {
         "svg": "idle.svg",
         "msg": "Frutiger is sad",
         "after": 400,
-        "pause_prob": 10
+        "pause_prob": 10,
+        "reminder": 120
     }
             
 }
-WINDOW_W = 200
-WINDOW_H = 200   
+WINDOW_SIZE = 200 
+MARGIN = 50
 
 class PetWindow(QWidget):
     #setting pet inicialization
     def __init__(self):
         super().__init__()
         self.setWindowTitle("Frutiger")
-        self.resize(WINDOW_H, WINDOW_H)
+        self.resize(WINDOW_SIZE, WINDOW_SIZE)
         self.setAttribute(Qt.WA_TranslucentBackground)
         self.setStyleSheet("background: transparent;")
         self.setWindowFlags(
             Qt.FramelessWindowHint | 
             Qt.WindowStaysOnTopHint
         )
+        self.action_menu_opened = False
         self.overlapping = True
         self.dragging = False
         self.resting = False
 
-        self.character = Character(self, WINDOW_W - 50, WINDOW_W - 50)
+        self.character = Character(self, WINDOW_SIZE - MARGIN, WINDOW_SIZE - MARGIN)
         x = (self.width() - self.character.width()) // 2
         y = (self.height() - self.character.height()) // 2
         self.character.move(x, y)
+
+        self.positioning()
+        
 
         self.bubble = WindowPrint(self)
         self.action_window = ActionWindow(self)
@@ -70,6 +76,8 @@ class PetWindow(QWidget):
 
         #setting the last interaction with frutiger
         self.last_affection = time.monotonic()
+        self.mood_reminder_timer = time.monotonic()
+        
         
         self.pause_ticks = 0
 
@@ -146,7 +154,11 @@ class PetWindow(QWidget):
         self.dragging = False
 
     def open_action_window(self):
-        self.action_window.load("Oppened")
+        if(self.action_menu_opened == False):
+            self.action_window.load("Oppened")
+            #self.action_menu_opened == True
+        #else:
+            #self.action_menu_opened == False
 
     def toggle_overlap(self):
         if(self.overlapping == True):
@@ -200,9 +212,7 @@ class PetWindow(QWidget):
             self.pause_ticks -= 1
             return
 
-        if(self.dragging == True):
-            return
-        if(self.resting == True):
+        if(self.dragging == True) or (self.resting == True) or (self.action_menu_opened == True):
             return
         dx = self.target.x() - self.x()
         dy = self.target.y() - self.y()
@@ -233,6 +243,18 @@ class PetWindow(QWidget):
         elapsed = time.monotonic() - self.last_affection
         self.set_mood(self.mood_for(elapsed))
 
+        self.mood_reminder()
+        
+
+    def mood_reminder(self):
+        card = MOODS[self.mood]
+        if self.mood != "Happy":
+            if(round(time.monotonic() - self.mood_reminder_timer) == card["reminder"]):
+                self.mood_reminder_timer = time.monotonic()
+                self.talk(card["msg"])
+                
+                
+
     def set_mood(self, new):
         if new == self.mood:
             return
@@ -243,8 +265,11 @@ class PetWindow(QWidget):
         self.pause_range = card["pause"]
         self.pause_chance = card["pause_prob"]
         print("Mood: ", new)
+        if new != "Happy": 
+            self.mood_reminder_timer = time.monotonic()
         if(card["msg"]):
             self.talk(card["msg"])
+        
 
     def mood_for(self, elapsed):
         #function got how many seconds without petting
@@ -271,3 +296,10 @@ class PetWindow(QWidget):
 
     def talk(self, text):
         self.bubble.say(text)
+
+    def positioning(self):
+        area = QApplication.primaryScreen().availableGeometry()
+        x = area.width() //2 - self.width() + MARGIN
+        y = area.height()//2 - self.height() + MARGIN
+
+        self.move(x,y) 

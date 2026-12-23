@@ -8,38 +8,11 @@ from PyQt5.QtWidgets import QWidget
 from PyQt5.QtWidgets import QApplication, QWidget, QVBoxLayout, QMenu
 
 from .window_print import WindowPrint
+from .pet_mood import PetMood
 from .actions_window import ActionWindow
 from .character import Character
+from .window_reminder import ReminderWindow
 
-MOODS = {
-    "Happy" : {
-        "speed":1, 
-        "pause": (10, 60),
-        "svg": "idle.svg",
-        "msg": None,
-        "after": 0,
-        "pause_prob": 2
-    },
-    "Bored" : {
-        "speed": 1, 
-        "pause": (50, 120),
-        "svg": "idle.svg",
-        "msg": "Frutiger is Bored",
-        "after": 120,
-        "pause_prob": 5,
-        "reminder": 120
-    },
-    "Sad" : {
-        "speed": 1, 
-        "pause": (100, 200),
-        "svg": "idle.svg",
-        "msg": "Frutiger is sad",
-        "after": 400,
-        "pause_prob": 10,
-        "reminder": 120
-    }
-            
-}
 WINDOW_SIZE = 200 
 MARGIN = 50
 
@@ -59,6 +32,7 @@ class PetWindow(QWidget):
         self.overlapping = True
         self.dragging = False
         self.resting = False
+        self.is_walking = True
 
         self.character = Character(self, WINDOW_SIZE - MARGIN, WINDOW_SIZE - MARGIN)
         x = (self.width() - self.character.width()) // 2
@@ -70,20 +44,13 @@ class PetWindow(QWidget):
 
         self.bubble = WindowPrint(self)
         self.action_window = ActionWindow(self)
+        self.window_reminder = ReminderWindow()
+        self.pet_mood = PetMood(self)
         #seeting random point in the screen, the companion must walk to the point
         self.target = self.pos()
         self.choose_target()
-
-        #setting the last interaction with frutiger
-        self.last_affection = time.monotonic()
-        self.mood_reminder_timer = time.monotonic()
-        
         
         self.pause_ticks = 0
-
-        #inicializing mood, starts "Happy"
-        self.mood = None
-        self.set_mood("Happy")
 
         #walking timer
         self.timer = QTimer(self)
@@ -91,11 +58,7 @@ class PetWindow(QWidget):
         self.timer.timeout.connect(self.walk)
         self.timer.start(30)
 
-        #mood timer
-        self.mood_timer = QTimer(self)
-        self.mood_timer.timeout.connect(self.update_mood)
-        self.mood_timer.start(1000)
-     
+
 # < --- drag system --- >
 
     def mousePressEvent(self, event):
@@ -161,42 +124,44 @@ class PetWindow(QWidget):
             #self.action_menu_opened == False
 
     def toggle_overlap(self):
-        if(self.overlapping == True):
-            self.overlapping = False
-            self.setWindowFlag(Qt.WindowStaysOnTopHint, self.overlapping)
-            
-        else:
-            self.overlapping = True
-            self.setWindowFlag(Qt.WindowStaysOnTopHint, self.overlapping)
+        self.overlapping = not self.overlapping
+
+        self.setWindowFlag(
+            Qt.WindowStaysOnTopHint,
+            self.overlapping
+        )
+
+        self.bubble.setWindowFlag(
+            Qt.WindowStaysOnTopHint,
+            self.overlapping
+        )
+
         self.show()
+
+        if self.bubble.isVisible():
+            self.bubble.show()
             
 
 # < --- menu actions --- >
 
     def rest(self):
         self.talk("ZZZ")
-
-        #start a timer that count the time resting
-        self.rest_started = time.monotonic()
         self.resting = True
+        self.pet_mood.is_resting(self.resting)
+        self.window_reminder.show_message("Frutiger is resting. Wake it with Right click")
+        self.character.sleep()
 
     def waking(self):
-
+        self.resting = False
         #how much time it rest
-        self.resting_duration = time.monotonic() - self.rest_started
+        self.resting_duration = self.pet_mood.is_resting(self.resting)
+        self.character.wake()
         print(f"Descansei por {round(self.resting_duration)} segundos")
 
-        #make sure that the resting dont affect the last interaction
-        self.last_affection += self.resting_duration
-        self.resting = False
+        
 
     def actionPet(self):
-        self.talk("Frutiger liked it and are now happy")
-
-        #restart the mood to happy and the mood timer 
-        self.last_affection = time.monotonic()
-        self.set_mood("Happy")
-        self.pause_ticks = 120
+        self.pause_ticks = self.pet_mood.restart_mood()
         
 # < --- walking setting --- >
 
@@ -210,9 +175,11 @@ class PetWindow(QWidget):
     def walk(self):
         if(self.pause_ticks > 0):
             self.pause_ticks -= 1
+            self.set_walking(False)
             return
 
         if(self.dragging == True) or (self.resting == True) or (self.action_menu_opened == True):
+            self.set_walking(False)
             return
         dx = self.target.x() - self.x()
         dy = self.target.y() - self.y()
@@ -221,68 +188,30 @@ class PetWindow(QWidget):
         random_pause = random.randint(1, pause_max)
 
         #random pauses while walking, the pauses increases with the mood
-        if(random_pause <= self.pause_chance):
-            self.pause_ticks = random.randint(*self.pause_range)
+        if(random_pause <= self.pet_mood.pause_chance):
+            self.pause_ticks = random.randint(*self.pet_mood.pause_range)
+            self.set_walking(False)
+            return
 
-        if abs(dx) <= self.speed and abs(dy) <= self.speed:
+        if abs(dx) <= self.pet_mood.speed and abs(dy) <= self.pet_mood.speed:
 
-            self.pause_ticks = random.randint(*self.pause_range)
+            self.pause_ticks = random.randint(*self.pet_mood.pause_range)
             self.choose_target()
+            self.set_walking(False)
             return
 
-        step_x = max(-self.speed, min(self.speed, dx))
-        step_y = max(-self.speed, min(self.speed, dy))
+        step_x = max(-self.pet_mood.speed, min(self.pet_mood.speed, dx))
+        step_y = max(-self.pet_mood.speed, min(self.pet_mood.speed, dy))
         self.move(self.x() + step_x, self.y() + step_y)
-
-# < --- mood settings --- >
-            
-    def update_mood(self):
-        # if companion is on stage resting, than the mood dont change
-        if(self.resting == True):return
-
-        elapsed = time.monotonic() - self.last_affection
-        self.set_mood(self.mood_for(elapsed))
-
-        self.mood_reminder()
+        self.set_walking(True)
         
-
-    def mood_reminder(self):
-        card = MOODS[self.mood]
-        if self.mood != "Happy":
-            if(round(time.monotonic() - self.mood_reminder_timer) == card["reminder"]):
-                self.mood_reminder_timer = time.monotonic()
-                self.talk(card["msg"])
-                
-                
-
-    def set_mood(self, new):
-        if new == self.mood:
-            return
-
-        self.mood = new
-        card = MOODS[new]
-        self.speed = card["speed"]
-        self.pause_range = card["pause"]
-        self.pause_chance = card["pause_prob"]
-        print("Mood: ", new)
-        if new != "Happy": 
-            self.mood_reminder_timer = time.monotonic()
-        if(card["msg"]):
-            self.talk(card["msg"])
-        
-
-    def mood_for(self, elapsed):
-        #function got how many seconds without petting
-
-        choosen = "Happy"
-        biggest_time = -1
-        for name, card in MOODS.items():
-            #if the mood started and the current after is bigger than the biggest time
-            if card["after"] <= elapsed and card["after"] > biggest_time:
-                choosen = name
-                biggest_time = card["after"]
-        #return current mood
-        return choosen
+    def set_walking(self, walking):
+        if walking == self.is_walking:return
+        self.is_walking = walking
+        if walking:
+            self.character.start_walking()
+        else:
+            self.character.stop_walking()
 
     def moveEvent(self, event):
         super().moveEvent(event)
@@ -291,6 +220,8 @@ class PetWindow(QWidget):
     def closeEvent(self, event):
         self.bubble.close()
         super().closeEvent(event)
+
+
 
 # < --- Talk function --- >
 
@@ -303,3 +234,4 @@ class PetWindow(QWidget):
         y = area.height()//2 - self.height() + MARGIN
 
         self.move(x,y) 
+

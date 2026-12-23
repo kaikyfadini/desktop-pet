@@ -6,6 +6,7 @@ from PyQt5.QtWidgets import QApplication, QWidget, QLabel, QVBoxLayout, QPushBut
 
 
 from .notes import Notes
+from .window_reminder import ReminderWindow
 
 WINDOW_W = 400
 WINDOW_H = 400
@@ -14,6 +15,7 @@ class ActionWindow(QWidget):
     def __init__(self, pet):
         super().__init__()
         self.pet = pet
+        self.reminder_window = ReminderWindow()
         self.note = Notes()
         self.resize(WINDOW_H, WINDOW_H)
         self.setWindowFlags(
@@ -76,8 +78,7 @@ class ActionWindow(QWidget):
         text, ok = QInputDialog.getMultiLineText(self, "New Note", "Write yout note: ")
         if ok and text.strip():
             self.note.save_note(text.strip())
-            self.pet.talk("Note registered")
-            self.close()
+            self.reminder_window.show_message("Note registered!")
 
 
 
@@ -86,14 +87,17 @@ class ActionWindow(QWidget):
     def reminder(self):
         print("Added")
     def open_notes(self):
+        self.reminder_window.show_message("Openning your notes...")
         self.note.open_path()
-        print("open notes")
+        self.close()
+
     def notes_path(self):
         folder = QFileDialog.getExistingDirectory(
             self, "Choose the notes folder", str(self.note.notes_dir)
         )
         if folder:
             self.note.change_path(folder)
+            self.reminder_window.show_message("Path suscefully changed!")
 
 '''if __name__ == "__main__":
     import sys

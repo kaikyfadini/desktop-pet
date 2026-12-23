@@ -13,7 +13,6 @@ class WindowPrint(QWidget):
         
         self.setWindowFlags(
             Qt.FramelessWindowHint
-            | Qt.WindowStaysOnTopHint
             | Qt.Tool
             | Qt.WindowTransparentForInput
         )
@@ -73,6 +72,10 @@ class WindowPrint(QWidget):
         #painter.opacity()
         painter.drawPath(shape)
 
+    '''def toggle_overlap(self, flag):
+        self.setWindowFlag(Qt.WindowStaysOnTopHint, flag)
+        self.show()
+'''
     def reposition(self):
 
         pet = self.pet.frameGeometry()
@@ -90,3 +93,4 @@ class WindowPrint(QWidget):
 
         super().resizeEvent(event)
         self.reposition()
+    

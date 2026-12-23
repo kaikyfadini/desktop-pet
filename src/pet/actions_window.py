@@ -7,6 +7,8 @@ from PyQt5.QtWidgets import QApplication, QWidget, QLabel, QVBoxLayout, QPushBut
 
 from .notes import Notes
 from .window_reminder import ReminderWindow
+from .hotkeys import GlobalHotkey
+from .note_window import NoteWindow
 
 WINDOW_W = 400
 WINDOW_H = 400
@@ -14,16 +16,24 @@ WINDOW_H = 400
 class ActionWindow(QWidget):
     def __init__(self, pet):
         super().__init__()
+        self.hotkey = GlobalHotkey("<ctrl>+<alt>+ç")
+        self.hotkey.triggered.connect(self.load)
+        self.hotkey.start()
+
+        QApplication.instance().aboutToQuit.connect(self.hotkey.stop)
+
         self.pet = pet
         self.reminder_window = ReminderWindow()
+        self.note_window = NoteWindow()
         self.note = Notes()
+
         self.resize(WINDOW_H, WINDOW_H)
         self.setWindowFlags(
              Qt.WindowStaysOnTopHint
             | Qt.Tool
         )
         options = [
-        ("Create a new Note", self.new_note),
+        ("Create a new Note", self.note_window.load),
         ("Check my PC performance", self.performance),
         ("Add a Reminder", self.reminder),
         ("Open my Notes", self.open_notes),
@@ -61,7 +71,7 @@ class ActionWindow(QWidget):
                     );  
             }
         """)
-    def load(self, text):
+    def load(self):
         pet_pos = self.pet.frameGeometry()
 
         x = pet_pos.center().x()
@@ -74,11 +84,8 @@ class ActionWindow(QWidget):
         self.show()
 
 
-    def new_note(self):
-        text, ok = QInputDialog.getMultiLineText(self, "New Note", "Write yout note: ")
-        if ok and text.strip():
-            self.note.save_note(text.strip())
-            self.reminder_window.show_message("Note registered!")
+    #def new_note(self):
+        #self.note_window.load()
 
 
 

@@ -12,20 +12,18 @@ RESTARTED_PAUSE_TICKS = 120
 class PetMood(QWidget):
     def __init__(self, pet):
         super().__init__()
-        #setting the last interaction with frutiger
+       
         self.pet = pet
         self.reminder_window = ReminderWindow()
+           
+        self.last_affection = time.monotonic() #setting the last interaction with frutiger 
+        self.mood_reminder_timer = time.monotonic() #timer to activate reminder window
+        self.talking_timer = time.monotonic() #timer to activate talk
 
-        self.last_affection = time.monotonic()
-        self.mood_reminder_timer = time.monotonic()
-        self.talking_timer = time.monotonic()
-
-        self.stop_timer = False
+        self.stop_timer = False #if the timer must be stopped
 
         self.mood = None
-        self.set_mood("Happy")
-
-        self.restarted_pause_ticks = 120
+        self.set_mood("Happy")  #default mood
 
         #setting timer to change mood
         self.mood_timer = QTimer(self)
@@ -35,15 +33,15 @@ class PetMood(QWidget):
 # < --- mood settings --- >
 
     def restart_mood(self):
-        self.pet.talk("Frutiger liked it and are now happy")
+        self.reminder_window.show_message("Frutiger liked it and are now happy")
 
-        #restart the mood to happy and the mood timer 
+        #restart the mood to happy and last affection timer 
         self.last_affection = time.monotonic()
         self.set_mood("Happy")
         return RESTARTED_PAUSE_TICKS
 
     def is_resting(self, flag):
-        if flag:
+        if flag: #verifying if resting is activate to not change the mood during that time
             self.resting_started = time.monotonic()
             self.stop_timer = True
             
@@ -61,7 +59,7 @@ class PetMood(QWidget):
         if(self.stop_timer == True):return
 
         elapsed = time.monotonic() - self.last_affection
-        self.set_mood(self.mood_for(elapsed))
+        self.set_mood(self.mood_for(elapsed)) 
 
         self.mood_reminder()
 
@@ -71,8 +69,8 @@ class PetMood(QWidget):
     def mood_reminder(self):
         card = MOODS[self.mood]
         if self.mood != "Happy":
-            if(round(time.monotonic() - self.mood_reminder_timer) >= card["reminder"]):
-                self.mood_reminder_timer = time.monotonic()
+            if(round(time.monotonic() - self.mood_reminder_timer) >= card["reminder"]): 
+                self.mood_reminder_timer = time.monotonic() #setting the reminder do "0" again
                 self.reminder_window.show_message(card["msg"])
                 
     def mood_talk(self, msg):
@@ -84,16 +82,16 @@ class PetMood(QWidget):
             self.pet.talk(msg[random_pos])            
 
     def set_mood(self, new):
-        if new == self.mood:
+        if new == self.mood: #the mood is the same, return
             return
         
         self.mood = new
         card = MOODS[new]
+        #setting new mood atributes
         self.speed = card["speed"]
         self.pause_range = card["pause"]
         self.pause_chance = card["pause_prob"]
         self.talk = card["talk"]
-        print("Mood: ", new)
         if new != "Happy": 
             self.mood_reminder_timer = time.monotonic()
         if(card["msg"]):
@@ -102,11 +100,12 @@ class PetMood(QWidget):
 
     def mood_for(self, elapsed):
         #function got how many seconds without petting
-
         choosen = "Happy"
-        biggest_time = -1
+        biggest_time = -1 #the smaller after time is 0, so biggest time must be -1 to set the mood correctly
         for name, card in MOODS.items():
-            #if the mood started and the current after is bigger than the biggest time
+            #the "if" verify if the first card[after] is smaller than the time elapsed than skip to the next card[after] 
+            #if enough time has passed, than the "after" should be smaller than the passed time
+            #the card[after] > biggest_time means the mood change
             if card["after"] <= elapsed and card["after"] > biggest_time:
                 choosen = name
                 biggest_time = card["after"]

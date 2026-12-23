@@ -118,7 +118,7 @@ class PetWindow(QWidget):
 
     def open_action_window(self):
         if(self.action_menu_opened == False):
-            self.action_window.load("Oppened")
+            self.action_window.load()
             #self.action_menu_opened == True
         #else:
             #self.action_menu_opened == False
@@ -147,14 +147,13 @@ class PetWindow(QWidget):
     def rest(self):
         self.talk("ZZZ")
         self.resting = True
-        self.pet_mood.is_resting(self.resting)
+        self.pet_mood.is_resting(self.resting) #tells to pet_mood that frutiger is resting and the mood should not change
         self.window_reminder.show_message("Frutiger is resting. Wake it with Right click")
-        self.character.sleep()
+        self.character.sleep() #play sleeping animation
 
     def waking(self):
         self.resting = False
-        #how much time it rest
-        self.resting_duration = self.pet_mood.is_resting(self.resting)
+        self.resting_duration = self.pet_mood.is_resting(self.resting)         #how much time it rest
         self.character.wake()
         print(f"Descansei por {round(self.resting_duration)} segundos")
 
@@ -165,22 +164,23 @@ class PetWindow(QWidget):
         
 # < --- walking setting --- >
 
-    def choose_target(self):
-
+    def choose_target(self):    #get a random point in the screen
         area = QApplication.primaryScreen().availableGeometry()
         x = random.randint(area.left(), area.right() - self.width())
         y = random.randint(area.top(), area.bottom() - self.height())
         self.target = QPoint(x,y)
         
     def walk(self):
-        if(self.pause_ticks > 0):
-            self.pause_ticks -= 1
+
+        if(self.pause_ticks > 0): #if Frutiger is stationary
+            self.pause_ticks -= 1 #tick decrease by 1 every clock
             self.set_walking(False)
             return
 
         if(self.dragging == True) or (self.resting == True) or (self.action_menu_opened == True):
             self.set_walking(False)
             return
+        
         dx = self.target.x() - self.x()
         dy = self.target.y() - self.y()
 
@@ -205,13 +205,15 @@ class PetWindow(QWidget):
         self.move(self.x() + step_x, self.y() + step_y)
         self.set_walking(True)
         
-    def set_walking(self, walking):
+    def set_walking(self, walking): #function to call the walking animation correctly
         if walking == self.is_walking:return
         self.is_walking = walking
         if walking:
             self.character.start_walking()
         else:
             self.character.stop_walking()
+
+# < --- positioning the talk bubble --- >
 
     def moveEvent(self, event):
         super().moveEvent(event)
@@ -228,6 +230,7 @@ class PetWindow(QWidget):
     def talk(self, text):
         self.bubble.say(text)
 
+#< --- positioning Frutiger when spawn --- >
     def positioning(self):
         area = QApplication.primaryScreen().availableGeometry()
         x = area.width() //2 - self.width() + MARGIN
